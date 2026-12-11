@@ -1,6 +1,6 @@
 # 牆棋2 · Wall Go II
 
-A pass-and-play version of **Wall Go II (牆棋2)**, the wall-building territory board game, playable in the browser. Two or three players take turns moving pieces on a 7×7 board and building walls to enclose the most squares.
+A browser version of **Wall Go II (牆棋2)**, the wall-building territory board game. Two or three players take turns moving pieces on a 7×7 board and building walls to enclose the most squares. Play pass-and-play with friends on one screen, or alone against the computer.
 
 All the game's code, styles and markup are in one file, [`index.html`](index.html), with no build step and no dependencies.
 
@@ -36,8 +36,23 @@ Wall off areas of the board. An area holding only your pieces is your territory.
 - **3 players:** each player has 1 □ and 1 ○, placed in snake order. Each player has **one wall break**: their piece may pass through one wall on its path, and that wall is removed.
 - If you can't move, your turn is skipped. If no one can move, any area shared by more than one player scores 0.
 
+## Play against the computer
+
+Under **Play alone against the computer**, choose a level and your colour, then press **New game vs AI**. Red moves first.
+
+| Level | How it plays |
+|---|---|
+| Easy | Looks one move ahead and often makes loose or careless moves. |
+| Medium | Checks your best reply to each of its moves. |
+| Hard | Searches several turns ahead for up to 1.5 seconds per move. |
+
+The AI is plain JavaScript inside `index.html`, so no AI service, account or internet connection is needed. It's a classic game search (negamax with alpha-beta pruning). It scores each position by the territory each side has already secured, then by which player can reach each open square first, then by how freely the pieces can still move. It runs in a background Web Worker so the page stays responsive while it thinks.
+
+The computer plays 1:1 games only, not 3-player games.
+
 ## Features
 
+- Single-player mode against the computer at three levels
 - Live territory counts for each player
 - **Reset move** (or press Esc): cancel your current move before the wall is built. It puts a moved piece back, restores a wall break if you used one, and lets you pick any piece again
 - Optional 90-second turn timer
