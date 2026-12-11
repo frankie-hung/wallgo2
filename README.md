@@ -1,0 +1,48 @@
+# 牆棋2 · Wall Go II
+
+A pass-and-play version of **Wall Go II (牆棋2)**, the wall-building territory board game, playable in the browser. Two or three players take turns moving pieces on a 7×7 board and building walls to enclose the most squares.
+
+All the game's code, styles and markup are in one file, [`index.html`](index.html), with no build step and no dependencies.
+
+## Play
+
+Open `index.html` in any modern browser. On your own computer you can double-click it, or serve the folder:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then visit <http://localhost:8000>.
+
+Fonts (Noto Serif TC, IBM Plex Sans) load from Google Fonts. Offline, the game still works with fallback fonts.
+
+## Rules
+
+### Goal
+
+Wall off areas of the board. An area holding only your pieces is your territory. When every area belongs to one player, the game ends and the player with the most squares wins. On a tie, the largest single area wins. If that is also tied, the win is shared.
+
+### Your turn
+
+1. **Move** one of your pieces. You must move.
+   - **□ Square:** 1 or 2 squares in a straight line.
+   - **○ Round:** 1 square, then it may turn 90° for 1 more.
+   - No piece can pass through walls, other pieces or the board edge.
+2. **Build** a wall on any open side of the piece you moved.
+
+### Modes
+
+- **1:1 (2 players):** each player has 2 □ and 2 ○. Round pieces start on B2/F6 (Red) and F2/B6 (Blue). Square pieces are placed in the order Red, Blue, Blue, Red.
+- **3 players:** each player has 1 □ and 1 ○, placed in snake order. Each player has **one wall break**: their piece may pass through one wall on its path, and that wall is removed.
+- If you can't move, your turn is skipped. If no one can move, any area shared by more than one player scores 0.
+
+## Features
+
+- Live territory counts for each player
+- Undo move
+- Optional 90-second turn timer
+- Responsive layout: the board sits beside the control panel on wide screens and above it on narrow ones
+
+## Origin
+
+This game was first built as a Claude artifact and copied into this repository.
