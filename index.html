@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>牆棋2 · Wall Go II</title>
+<meta name="claude:search" content="A playable pass-and-play version of Wall Go II (牆棋2), the wall-building territory board game. Two or three players take turns moving square and round pieces on a 7×7 board and building walls to enclose the most squares. Dark game-room styling with a light stone board, coloured walls and live territory counts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a tense game-room table, quiet and exact.
+   IDEA: the prison-match table — a pale stone board lit in a dark room.
+   PICTURE: the 7×7 board itself, large, with coloured walls.
+   COLOUR and TYPE: near-black wine ground, stone board, crimson/blue/green players; Noto Serif TC title, IBM Plex Sans UI.
+   LAYOUT: board left, control panel right; stacks under 860px. */
+:root{color-scheme:dark;--bg:#170d10;--panel:#241519;--line:#3a252b;--ink:#f3ebe5;--mute:#b9a7a3;--stone:#e8e0d3;--stone2:#d9cfbf;--acc:#e23b3b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,40px) max(4vw,14px)}
+h1{font:900 clamp(32px,5vw,48px)/1.05 "Noto Serif TC",serif;margin:0;text-wrap:balance}
+h1 small{font:500 17px/1 "IBM Plex Sans",sans-serif;color:var(--mute);margin-left:12px;letter-spacing:0}
+.game{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(16px,3vw,36px);margin-top:20px;align-items:start}
+@media(max-width:860px){.game{grid-template-columns:minmax(0,1fr)}}
+.boardbox{background:radial-gradient(120% 90% at 50% 0%,#3a1a21 0%,#1d1013 70%);border-radius:18px;padding:clamp(8px,2vw,18px);box-shadow:0 30px 60px -30px #000,inset 0 1px 0 #ffffff14}
+#board{width:100%;height:auto;display:block;touch-action:manipulation;user-select:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.status{font-size:20px;font-weight:600;line-height:1.3;min-height:52px}
+.sub{color:var(--mute);font-size:14px;margin-top:4px;min-height:22px}
+.players{display:grid;gap:8px;margin:16px 0}
+.pl{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:#ffffff08;border:1px solid transparent}
+.pl.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.chip{width:16px;height:16px;border-radius:4px;background:var(--c)}
+.pl b{font-weight:600}.pl .meta{font-size:13px;color:var(--mute)}
+.pts{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.pts small{display:block;font-size:12px;font-weight:400;color:var(--mute)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:#ffffff0a}
+.btn:hover{background:#ffffff16}.btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn[disabled]{opacity:.35;cursor:default}
+.btn.sel{outline:2px solid var(--ink)}
+.timer{font-variant-numeric:tabular-nums;font-weight:600}
+.timer.low{color:#ff8a80}
+#pick{display:none}
+.result{margin-top:14px;padding:14px;border-radius:12px;background:#ffffff10;font-weight:600;display:none}
+@keyframes pulse{50%{opacity:.45}}
+.slot{animation:pulse 1.1s ease-in-out infinite}
+</style>
+<div class="wrap">
+  <h1>牆棋2 <small>Wall Go II · The Devil's Plan 3</small></h1>
+  <div class="game">
+    <div class="boardbox"><svg id="board" viewBox="0 0 620 620" aria-label="Game board"></svg></div>
+    <div class="panel">
+      <div class="status" id="status"></div>
+      <div class="sub" id="sub"></div>
+      <div class="row" id="pick">
+        <button class="btn" data-type="sq">□ Square piece</button>
+        <button class="btn" data-type="rd">○ Round piece</button>
+      </div>
+      <div class="players" id="players"></div>
+      <div class="row">
+        <button class="btn" id="undo">Undo move</button>
+        <button class="btn" id="tbtn">90 s timer: off</button>
+        <span class="timer" id="clock" style="align-self:center"></span>
+      </div>
+      <div class="row">
+        <button class="btn pri" id="new2">New 1:1 game</button>
+        <button class="btn" id="new3">New 3-player game</button>
+      </div>
+      <div class="result" id="result"></div>
+    </div>
+  </div>
+</div>
+
+<style>
+.rules{max-width:1180px;margin:0 auto;padding:8px max(4vw,14px) 48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
+.rules h2{font:700 22px/1.2 "Noto Serif TC",serif;margin:0 0 6px}
+.rules p,.rules li{color:var(--mute);font-size:15px;margin:0 0 6px}
+.rules ul{padding-left:18px;margin:0}
+.rules b{color:var(--ink);font-weight:600}
+</style>
+<section class="rules">
+  <div>
+    <h2>Goal</h2>
+    <p>Wall off areas of the board. An area holding only your pieces is your territory. When every area belongs to one player, the game ends and the most squares wins. Tie: the largest single area wins; still tied, it's shared.</p>
+  </div>
+  <div>
+    <h2>Your turn</h2>
+    <ul>
+      <li><b>Move</b> one piece — moving is compulsory.</li>
+      <li><b>□ Square:</b> 1 or 2 squares in a straight line.</li>
+      <li><b>○ Round:</b> 1 square, then may turn 90° for 1 more.</li>
+      <li>No passing through walls, pieces or the board edge.</li>
+      <li><b>Build</b> a wall on any open side of the piece you moved.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Modes</h2>
+    <ul>
+      <li><b>1:1</b> — 2 □ + 2 ○ each. Rounds start on B2/F6 (Red) and F2/B6 (Blue); squares placed Red, Blue, Blue, Red.</li>
+      <li><b>3-player</b> — 1 □ + 1 ○ each, snake placement. Each player has <b>one wall break</b>: pass through one wall on your path, which is removed.</li>
+      <li>If you can't move, your turn is skipped; if no one can, mixed areas score 0.</li>
+    </ul>
+  </div>
+</section>
+
+<script>
+{
+const N=7,COLS='ABCDEFG',M=37,C=78;
+const PC=['#e23b3b','#3b7bf0','#22a862'],PN=['Red','Blue','Green'];
+const D4=[[1,0],[-1,0],[0,1],[0,-1]];
+const svg=document.getElementById('board');
+let S,timerOn=false,tick=null;
+const grid=(a,b)=>Array.from({length:a},()=>Array(b).fill(0));
+const inB=(r,c)=>r>=0&&c>=0&&r<N&&c<N;
+const occ=(r,c)=>S.pieces.find(p=>p.r===r&&p.c===c);
+const name=(r,c)=>COLS[c]+(r+1);
+function wref(r,c,r2,c2){return r2!==r?[S.hW,Math.min(r,r2),c]:[S.vW,r,Math.min(c,c2)]}
+function wall(r,c,r2,c2){const[g,a,b]=wref(r,c,r2,c2);return g[a][b]}
+function setW(r,c,r2,c2,v){const[g,a,b]=wref(r,c,r2,c2);g[a][b]=v}
+const freeSides=(r,c)=>D4.filter(([dr,dc])=>inB(r+dr,c+dc)&&!wall(r,c,r+dr,c+dc));
+
+function newGame(mode){
+  const n=mode==='3p'?3:2;
+  S={mode,n,pieces:[],hW:grid(N-1,N),vW:grid(N,N-1),phase:'place',
+     order:n===2?[0,1,1,0]:[0,1,2,2,1,0],oi:0,turn:0,breaks:Array(n).fill(mode==='3p'),
+     sel:null,pend:null,placeType:'sq',res:null,note:'',last:null};
+  const add=(o,t,r=null,c=null)=>S.pieces.push({id:S.pieces.length,owner:o,type:t,r,c});
+  if(n===2){add(0,'rd',1,1);add(0,'rd',5,5);add(1,'rd',1,5);add(1,'rd',5,1);for(let o=0;o<2;o++){add(o,'sq');add(o,'sq')}}
+  else for(let o=0;o<3;o++){add(o,'sq');add(o,'rd')}
+  S.turn=S.order[0];S.time=90;render();
+}
+function unplaced(o,t){return S.pieces.find(p=>p.owner===o&&p.r===null&&(!t||p.type===t))}
+
+function genMoves(p){
+  const canB=S.mode==='3p'&&S.breaks[p.owner],out=new Map();
+  const step=(r,c,[dr,dc],brk)=>{const nr=r+dr,nc=c+dc;
+    if(!inB(nr,nc)||occ(nr,nc))return null;
+    if(wall(r,c,nr,nc)){if(canB&&!brk)return{r:nr,c:nc,brk:[r,c,nr,nc]};return null}
+    return{r:nr,c:nc,brk}};
+  const add=s=>{let ok;
+    if(s.brk){const v=wall(...s.brk);setW(...s.brk,0);ok=freeSides(s.r,s.c).length>0;setW(...s.brk,v)}
+    else ok=freeSides(s.r,s.c).length>0;
+    if(!ok)return;const k=s.r*N+s.c,ex=out.get(k);if(!ex||(ex.brk&&!s.brk))out.set(k,s)};
+  for(const d of D4){const s1=step(p.r,p.c,d,null);if(!s1)continue;add(s1);
+    if(p.type==='sq'){const s2=step(s1.r,s1.c,d,s1.brk);if(s2)add(s2)}
+    else for(const e of(d[0]?[[0,1],[0,-1]]:[[1,0],[-1,0]])){const s2=step(s1.r,s1.c,e,s1.brk);if(s2)add(s2)}}
+  return out;
+}
+const myPieces=o=>S.pieces.filter(p=>p.owner===o&&p.r!==null);
+const canMove=o=>myPieces(o).some(p=>genMoves(p).size);
+
+function regions(){
+  const id=grid(N,N).map(r=>r.fill(-1)),list=[];
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){if(id[r][c]>=0)continue;
+    const reg={cells:[],owners:new Set()},st=[[r,c]];id[r][c]=list.length;
+    while(st.length){const[a,b]=st.pop();reg.cells.push([a,b]);const p=occ(a,b);if(p)reg.owners.add(p.owner);
+      for(const[dr,dc]of D4){const x=a+dr,y=b+dc;if(inB(x,y)&&id[x][y]<0&&!wall(a,b,x,y)){id[x][y]=list.length;st.push([x,y])}}}
+    list.push(reg)}
+  return list;
+}
+function tally(){const sc=Array(S.n).fill(0),big=Array(S.n).fill(0);
+  for(const g of regions())if(g.owners.size===1){const o=[...g.owners][0];sc[o]+=g.cells.length;big[o]=Math.max(big[o],g.cells.length)}
+  return{sc,big}}
+
+function placeAt(r,c){
+  if(occ(r,c))return;
+  let p=S.n===2?unplaced(S.turn,'sq'):(unplaced(S.turn,S.placeType)||unplaced(S.turn));
+  p.r=r;p.c=c;S.last=p.id;S.oi++;
+  if(S.oi>=S.order.length){S.phase='move';S.turn=S.n-1;S.note='';nextTurn(true);return}
+  S.turn=S.order[S.oi];
+  if(S.n===3){const left=unplaced(S.turn);S.placeType=unplaced(S.turn,S.placeType)?S.placeType:left.type}
+  S.time=90;render();
+}
+function doMove(p,m){
+  S.pend={id:p.id,r:p.r,c:p.c,brk:m.brk,bv:m.brk?wall(...m.brk):0};
+  if(m.brk){setW(...m.brk,0);S.breaks[S.turn]=false}
+  p.r=m.r;p.c=m.c;S.sel=null;S.phase='wall';S.last=p.id;render();
+}
+function placeWall(dr,dc){
+  const p=S.pieces[S.pend.id];setW(p.r,p.c,p.r+dr,p.c+dc,S.turn+1);S.pend=null;S.phase='move';nextTurn(false);
+}
+function undo(){
+  if(S.phase!=='wall'||!S.pend)return;const p=S.pieces[S.pend.id];
+  p.r=S.pend.r;p.c=S.pend.c;if(S.pend.brk){setW(...S.pend.brk,S.pend.bv);S.breaks[S.turn]=true}
+  S.pend=null;S.phase='move';S.sel=p.id;render();
+}
+function nextTurn(){
+  if(regions().every(g=>g.owners.size<=1))return finish('All areas are separated.');
+  const skipped=[];
+  for(let k=1;k<=S.n;k++){const t=(S.turn+k)%S.n;
+    if(canMove(t)){S.turn=t;S.note=skipped.length?skipped.map(i=>PN[i]).join(', ')+' had no legal move — skipped.':'';S.time=90;render();return}
+    skipped.push(t)}
+  finish('No one can move. Mixed areas score 0.');
+}
+function finish(why){
+  const{sc,big}=tally();let best=Math.max(...sc),w=[...sc.keys()].filter(i=>sc[i]===best);
+  if(w.length>1){const bb=Math.max(...w.map(i=>big[i]));w=w.filter(i=>big[i]===bb)}
+  S.phase='over';S.sel=null;S.res={sc,big,w,why};render();
+}
+
+function autoPlay(){
+  if(S.phase==='place'){const e=[];for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(!occ(r,c))e.push([r,c]);placeAt(...e[Math.random()*e.length|0]);return}
+  if(S.phase==='move'){let all=[];for(const p of myPieces(S.turn))for(const m of genMoves(p).values())all.push([p,m]);
+    const safe=all.filter(x=>!x[1].brk);if(safe.length)all=safe;if(!all.length)return;const[p,m]=all[Math.random()*all.length|0];doMove(p,m)}
+  if(S.phase==='wall'){const p=S.pieces[S.pend.id],f=freeSides(p.r,p.c);placeWall(...f[Math.random()*f.length|0])}
+}
+
+function render(){
+  const x=c=>M+c*C,y=r=>M+r*C,o=[];
+  const over=S.phase==='over';let tint=new Map();
+  if(over)for(const g of regions())if(g.owners.size===1)for(const[r,c]of g.cells)tint.set(r*N+c,PC[[...g.owners][0]]);
+  o.push(`<rect x="${M-10}" y="${M-10}" width="${N*C+20}" height="${N*C+20}" rx="16" fill="#0e0809"/>`);
+  for(let i=0;i<N;i++){
+    o.push(`<text x="${x(i)+C/2}" y="${M-17}" text-anchor="middle" font-size="15" fill="#b9a7a3" font-weight="600">${COLS[i]}</text>`);
+    o.push(`<text x="${M-20}" y="${y(i)+C/2+5}" text-anchor="middle" font-size="15" fill="#b9a7a3" font-weight="600">${i+1}</text>`)}
+  for(let r=0;r<N;r++)for(let c=0;c<N;c++){const t=tint.get(r*N+c);
+    o.push(`<rect data-cell="${r},${c}" x="${x(c)+4}" y="${y(r)+4}" width="${C-8}" height="${C-8}" rx="7" fill="${t?`color-mix(in srgb,${t} 45%,#e8e0d3)`:((r+c)%2?'#e2d9ca':'#ebe4d8')}"/>`)}
+  // walls
+  for(let r=0;r<N-1;r++)for(let c=0;c<N;c++)if(S.hW[r][c])o.push(`<rect x="${x(c)+1}" y="${y(r+1)-5}" width="${C-2}" height="10" rx="5" fill="${PC[S.hW[r][c]-1]}" stroke="#0e0809" stroke-width="1.5"/>`);
+  for(let r=0;r<N;r++)for(let c=0;c<N-1;c++)if(S.vW[r][c])o.push(`<rect x="${x(c+1)-5}" y="${y(r)+1}" width="10" height="${C-2}" rx="5" fill="${PC[S.vW[r][c]-1]}" stroke="#0e0809" stroke-width="1.5"/>`);
+  // placement hints
+  if(S.phase==='place')for(let r=0;r<N;r++)for(let c=0;c<N;c++)if(!occ(r,c))o.push(`<circle cx="${x(c)+C/2}" cy="${y(r)+C/2}" r="6" fill="${PC[S.turn]}" opacity=".35" pointer-events="none"/>`);
+  // destinations
+  if(S.phase==='move'&&S.sel!==null){const p=S.pieces[S.sel];
+    for(const m of genMoves(p).values()){const cx=x(m.c)+C/2,cy=y(m.r)+C/2;
+      o.push(m.brk?`<circle cx="${cx}" cy="${cy}" r="13" fill="none" stroke="${PC[S.turn]}" stroke-width="3" stroke-dasharray="5 4" pointer-events="none"/>`
+                  :`<circle cx="${cx}" cy="${cy}" r="12" fill="${PC[S.turn]}" opacity=".55" pointer-events="none"/>`)}}
+  // pieces
+  for(const p of S.pieces){if(p.r===null)continue;const cx=x(p.c)+C/2,cy=y(p.r)+C/2,col=PC[p.owner];
+    const movable=S.phase==='move'&&p.owner===S.turn&&genMoves(p).size;
+    let g=`<g data-piece="${p.id}" style="cursor:${movable?'pointer':'default'}">`;
+    if(S.sel===p.id)g+=`<circle cx="${cx}" cy="${cy}" r="33" fill="none" stroke="#fff" stroke-width="3"/>`;
+    else if(movable)g+=`<circle cx="${cx}" cy="${cy}" r="33" fill="none" stroke="${col}" stroke-width="2" opacity=".6"/>`;
+    g+=`<ellipse cx="${cx}" cy="${cy+22}" rx="22" ry="5" fill="#000" opacity=".25"/>`;
+    g+=p.type==='sq'?`<rect x="${cx-22}" y="${cy-22}" width="44" height="44" rx="7" fill="${col}" stroke="#fff" stroke-width="3"/><rect x="${cx-14}" y="${cy-14}" width="28" height="9" rx="4" fill="#fff" opacity=".22"/>`
+                    :`<circle cx="${cx}" cy="${cy}" r="23" fill="${col}" stroke="#fff" stroke-width="3"/><ellipse cx="${cx-6}" cy="${cy-9}" rx="11" ry="5" fill="#fff" opacity=".22"/>`;
+    if(S.last===p.id&&!over)g+=`<circle cx="${cx+19}" cy="${cy-19}" r="5" fill="#fff"/>`;
+    o.push(g+'</g>')}
+  // wall slots
+  if(S.phase==='wall'){const p=S.pieces[S.pend.id];
+    for(const[dr,dc]of freeSides(p.r,p.c)){let rx,ry,w,h;
+      if(dr){rx=x(p.c)+1;w=C-2;h=10;ry=dr>0?y(p.r+1)-5:y(p.r)-5}else{ry=y(p.r)+1;h=C-2;w=10;rx=dc>0?x(p.c+1)-5:x(p.c)-5}
+      o.push(`<g data-wall="${dr},${dc}" style="cursor:pointer"><rect x="${rx-12}" y="${ry-12}" width="${w+24}" height="${h+24}" fill="transparent"/><rect class="slot" x="${rx}" y="${ry}" width="${w}" height="${h}" rx="5" fill="${PC[S.turn]}"/></g>`)}}
+  svg.innerHTML=o.join('');
+  panel();
+}
+function panel(){
+  const st=document.getElementById('status'),sub=document.getElementById('sub'),T=PN[S.turn];
+  const span=`<span style="color:${PC[S.turn]}">${T}</span>`;
+  if(S.phase==='place'){st.innerHTML=`${span}: place a ${S.n===2?'square':S.placeType==='sq'?'square':'round'} piece`;sub.textContent='Tap any empty square. '+(S.n===2?'Round pieces are already on B2/F6 and F2/B6.':'Placement snakes 1→2→3→3→2→1.')}
+  else if(S.phase==='move'){st.innerHTML=`${span}: ${S.sel===null?'choose a piece to move':'choose where to go'}`;
+    sub.textContent=S.note||(S.sel!==null&&S.mode==='3p'&&S.breaks[S.turn]?'Dashed rings need your one wall break.':'Pieces with a ring can move.')}
+  else if(S.phase==='wall'){const p=S.pieces[S.pend.id];st.innerHTML=`${span}: build a wall next to ${name(p.r,p.c)}`;sub.textContent=S.pend.brk?'Wall break used on this move.':'Tap a glowing side. You can still undo the move.'}
+  else{st.textContent='Game over';sub.textContent=S.res.why}
+  const pick=document.getElementById('pick');pick.style.display=S.phase==='place'&&S.n===3?'flex':'none';
+  if(S.phase==='place'&&S.n===3)pick.querySelectorAll('button').forEach(b=>{b.disabled=!unplaced(S.turn,b.dataset.type);b.classList.toggle('sel',b.dataset.type===S.placeType)});
+  const{sc,big}=S.res||tally();
+  document.getElementById('players').innerHTML=[...Array(S.n).keys()].map(i=>{
+    const left=S.pieces.filter(p=>p.owner===i&&p.r===null).map(p=>p.type==='sq'?'□':'○').join(' ');
+    const meta=[left?'to place: '+left:'',S.mode==='3p'?(S.breaks[i]?'wall break ready':'wall break used'):''].filter(Boolean).join(' · ');
+    const win=S.res&&S.res.w.includes(i);
+    return`<div class="pl ${S.phase!=='over'&&S.turn===i||win?'on':''}" style="--c:${PC[i]}"><span class="chip"></span><div><b>${PN[i]}${win?' — wins':''}</b><div class="meta">${meta||'&nbsp;'}</div></div><div class="pts">${sc[i]}<small>${S.res?'largest '+big[i]:'secured'}</small></div></div>`}).join('');
+  document.getElementById('undo').disabled=S.phase!=='wall';
+  const r=document.getElementById('result');
+  if(S.res){r.style.display='block';const w=S.res.w;
+    r.innerHTML=w.length>1?'Shared win: '+w.map(i=>PN[i]).join(' & ')+` (${S.res.sc[w[0]]} squares each)`:`<span style="color:${PC[w[0]]}">${PN[w[0]]}</span> wins with ${S.res.sc[w[0]]} squares.`}
+  else r.style.display='none';
+  clock();
+}
+function clock(){const el=document.getElementById('clock');
+  el.textContent=timerOn&&S.phase!=='over'?S.time+' s':'';el.classList.toggle('low',S.time<=10)}
+
+svg.addEventListener('click',e=>{
+  const w=e.target.closest('[data-wall]'),pc=e.target.closest('[data-piece]'),cell=e.target.closest('[data-cell]');
+  if(w&&S.phase==='wall'){placeWall(...w.dataset.wall.split(',').map(Number));return}
+  if(pc&&S.phase==='move'){const p=S.pieces[+pc.dataset.piece];
+    if(p.owner===S.turn&&genMoves(p).size){S.sel=S.sel===p.id?null:p.id;render()}return}
+  if(!cell)return;const[r,c]=cell.dataset.cell.split(',').map(Number);
+  if(S.phase==='place')placeAt(r,c);
+  else if(S.phase==='move'&&S.sel!==null){const m=genMoves(S.pieces[S.sel]).get(r*N+c);if(m)doMove(S.pieces[S.sel],m);else{S.sel=null;render()}}
+});
+document.getElementById('pick').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){S.placeType=b.dataset.type;render()}});
+document.getElementById('undo').onclick=undo;
+document.getElementById('new2').onclick=()=>newGame('2p');
+document.getElementById('new3').onclick=()=>newGame('3p');
+document.getElementById('tbtn').onclick=e=>{timerOn=!timerOn;e.target.textContent='90 s timer: '+(timerOn?'on':'off');S.time=90;clock()};
+tick=setInterval(()=>{if(!timerOn||S.phase==='over')return;S.time--;if(S.time<=0){S.time=90;autoPlay()}clock()},1000);
+newGame('2p');
+}
+</script>
+</body>
+</html>
