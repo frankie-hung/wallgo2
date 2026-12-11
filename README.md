@@ -39,7 +39,7 @@ Wall off areas of the board. An area holding only your pieces is your territory.
 ## Features
 
 - Live territory counts for each player
-- Undo move
+- **Reset move** (or press Esc): cancel your current move before the wall is built. It puts a moved piece back, restores a wall break if you used one, and lets you pick any piece again
 - Optional 90-second turn timer
 - Responsive layout: the board sits beside the control panel on wide screens and above it on narrow ones
 

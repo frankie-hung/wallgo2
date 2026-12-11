@@ -65,7 +65,7 @@ h1 small{font:500 17px/1 "IBM Plex Sans",sans-serif;color:var(--mute);margin-lef
       </div>
       <div class="players" id="players"></div>
       <div class="row">
-        <button class="btn" id="undo">Undo move</button>
+        <button class="btn" id="undo" title="Shortcut: Esc">Reset move</button>
         <button class="btn" id="tbtn">90 s timer: off</button>
         <span class="timer" id="clock" style="align-self:center"></span>
       </div>
@@ -186,10 +186,13 @@ function doMove(p,m){
 function placeWall(dr,dc){
   const p=S.pieces[S.pend.id];setW(p.r,p.c,p.r+dr,p.c+dc,S.turn+1);S.pend=null;S.phase='move';nextTurn(false);
 }
-function undo(){
-  if(S.phase!=='wall'||!S.pend)return;const p=S.pieces[S.pend.id];
-  p.r=S.pend.r;p.c=S.pend.c;if(S.pend.brk){setW(...S.pend.brk,S.pend.bv);S.breaks[S.turn]=true}
-  S.pend=null;S.phase='move';S.sel=p.id;render();
+// Reset move: cancel this turn's choice. Puts a moved piece back (and restores
+// any broken wall), or drops the selected piece, so the player starts the turn over.
+function resetMove(){
+  if(S.phase==='wall'&&S.pend){const p=S.pieces[S.pend.id];
+    p.r=S.pend.r;p.c=S.pend.c;if(S.pend.brk){setW(...S.pend.brk,S.pend.bv);S.breaks[S.turn]=true}
+    S.pend=null;S.phase='move';S.sel=null;render();return}
+  if(S.phase==='move'&&S.sel!==null){S.sel=null;render()}
 }
 function nextTurn(){
   if(regions().every(g=>g.owners.size<=1))return finish('All areas are separated.');
@@ -257,7 +260,7 @@ function panel(){
   if(S.phase==='place'){st.innerHTML=`${span}: place a ${S.n===2?'square':S.placeType==='sq'?'square':'round'} piece`;sub.textContent='Tap any empty square. '+(S.n===2?'Round pieces are already on B2/F6 and F2/B6.':'Placement snakes 1→2→3→3→2→1.')}
   else if(S.phase==='move'){st.innerHTML=`${span}: ${S.sel===null?'choose a piece to move':'choose where to go'}`;
     sub.textContent=S.note||(S.sel!==null&&S.mode==='3p'&&S.breaks[S.turn]?'Dashed rings need your one wall break.':'Pieces with a ring can move.')}
-  else if(S.phase==='wall'){const p=S.pieces[S.pend.id];st.innerHTML=`${span}: build a wall next to ${name(p.r,p.c)}`;sub.textContent=S.pend.brk?'Wall break used on this move.':'Tap a glowing side. You can still undo the move.'}
+  else if(S.phase==='wall'){const p=S.pieces[S.pend.id];st.innerHTML=`${span}: build a wall next to ${name(p.r,p.c)}`;sub.textContent=S.pend.brk?'Wall break used on this move.':'Tap a glowing side, or Reset move to pick again.'}
   else{st.textContent='Game over';sub.textContent=S.res.why}
   const pick=document.getElementById('pick');pick.style.display=S.phase==='place'&&S.n===3?'flex':'none';
   if(S.phase==='place'&&S.n===3)pick.querySelectorAll('button').forEach(b=>{b.disabled=!unplaced(S.turn,b.dataset.type);b.classList.toggle('sel',b.dataset.type===S.placeType)});
@@ -267,7 +270,7 @@ function panel(){
     const meta=[left?'to place: '+left:'',S.mode==='3p'?(S.breaks[i]?'wall break ready':'wall break used'):''].filter(Boolean).join(' · ');
     const win=S.res&&S.res.w.includes(i);
     return`<div class="pl ${S.phase!=='over'&&S.turn===i||win?'on':''}" style="--c:${PC[i]}"><span class="chip"></span><div><b>${PN[i]}${win?' — wins':''}</b><div class="meta">${meta||'&nbsp;'}</div></div><div class="pts">${sc[i]}<small>${S.res?'largest '+big[i]:'secured'}</small></div></div>`}).join('');
-  document.getElementById('undo').disabled=S.phase!=='wall';
+  document.getElementById('undo').disabled=!(S.phase==='wall'||S.phase==='move'&&S.sel!==null);
   const r=document.getElementById('result');
   if(S.res){r.style.display='block';const w=S.res.w;
     r.innerHTML=w.length>1?'Shared win: '+w.map(i=>PN[i]).join(' & ')+` (${S.res.sc[w[0]]} squares each)`:`<span style="color:${PC[w[0]]}">${PN[w[0]]}</span> wins with ${S.res.sc[w[0]]} squares.`}
@@ -287,7 +290,8 @@ svg.addEventListener('click',e=>{
   else if(S.phase==='move'&&S.sel!==null){const m=genMoves(S.pieces[S.sel]).get(r*N+c);if(m)doMove(S.pieces[S.sel],m);else{S.sel=null;render()}}
 });
 document.getElementById('pick').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled){S.placeType=b.dataset.type;render()}});
-document.getElementById('undo').onclick=undo;
+document.getElementById('undo').onclick=resetMove;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')resetMove()});
 document.getElementById('new2').onclick=()=>newGame('2p');
 document.getElementById('new3').onclick=()=>newGame('3p');
 document.getElementById('tbtn').onclick=e=>{timerOn=!timerOn;e.target.textContent='90 s timer: '+(timerOn?'on':'off');S.time=90;clock()};
