@@ -2,6 +2,10 @@
 
 A browser version of **Wall Go II (牆棋2)**, the wall-building territory board game. Two or three players take turns moving pieces on a 7×7 board and building walls to enclose the most squares. Play pass-and-play with friends on one screen, or alone against the computer.
 
+![Wall Go II: a 3-player game in progress](docs/screenshot.png)
+
+The look is a dark underground game room: concrete walls covered in chalk formulas, a cold teal light, a walnut board with wooden wall blocks, lacquered red, blue and yellow pieces, and a hooded **Host** with a glowing mask who comments on the game.
+
 All the game's code, styles and markup are in one file, [`index.html`](index.html), with no build step and no dependencies.
 
 ## Play
@@ -56,6 +60,7 @@ The computer plays 1:1 games only, not 3-player games.
 - Live territory counts for each player
 - **Reset move** (or press Esc): cancel your current move before the wall is built. It puts a moved piece back, restores a wall break if you used one, and lets you pick any piece again
 - Optional 90-second turn timer
+- The Host's commentary: reacts when someone seals off territory and announces the winner
 - Responsive layout: the board sits beside the control panel on wide screens and above it on narrow ones
 
 ## Origin
